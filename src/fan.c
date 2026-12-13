@@ -116,15 +116,16 @@ static void fan_button_isr(void *arg)
     }
 }
 
-static void fan_buttons_enable_interrupts(void)
+static uint32_t fan_buttons_enable_interrupts(void)
 {
     esp_err_t err = gpio_install_isr_service(0);
 
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
         ESP_LOGE(TAG, "Failed to install GPIO ISR service: %s", esp_err_to_name(err));
-        return;
+        return 0;
     }
 
+    uint32_t registered = 0;
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
         /* Active-low: falling edge means button pressed. */
         err = gpio_set_intr_type(input_pins[i], GPIO_INTR_NEGEDGE);
@@ -139,11 +140,13 @@ static void fan_buttons_enable_interrupts(void)
             ESP_LOGE(TAG, "Failed to register ISR for GPIO %d", (int)input_pins[i]);
             continue;
         }
+        registered |= 1UL << i;
         ESP_LOGI(TAG, "Interrupt enabled on GPIO %d", (int)input_pins[i]);
     }
+    return registered;
 }
 
-static void fan_process_button_events(uint32_t button_events)
+static void fan_process_button_events(uint32_t button_events, uint32_t registered)
 {
     /* Register the initial press immediately, without requiring the button to remain held. */
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
@@ -158,7 +161,7 @@ static void fan_process_button_events(uint32_t button_events)
     /* Ignore further manual button interrupts during the debounce lockout.
        Remote commands remain queued/notified and are processed afterward. */
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
-        gpio_intr_disable(input_pins[i]);
+        if (registered & (1UL << i)) gpio_intr_disable(input_pins[i]);
     }
 
     vTaskDelay(pdMS_TO_TICKS(BUTTON_DEBOUNCE_MS));
@@ -168,7 +171,7 @@ static void fan_process_button_events(uint32_t button_events)
     xTaskNotifyWait(0, BUTTON_EVENT_MASK, &ignored_button_events, 0);
 
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
-        gpio_intr_enable(input_pins[i]);
+        if (registered & (1UL << i)) gpio_intr_enable(input_pins[i]);
     }
 }
 
@@ -275,7 +278,7 @@ void fan_task(void *pvParameters)
 {
     (void)pvParameters;
     fan_task_handle = xTaskGetCurrentTaskHandle();
-    fan_buttons_enable_interrupts();
+    const uint32_t registered = fan_buttons_enable_interrupts();
     ESP_LOGI(TAG, "Fan task started");
 
     while (true) {
@@ -287,9 +290,9 @@ void fan_task(void *pvParameters)
             fan_process_remote_commands();
         }
 
-        uint32_t button_events = notification & BUTTON_EVENT_MASK;
+        uint32_t button_events = notification & registered;
         if (button_events != 0) {
-            fan_process_button_events(button_events);
+            fan_process_button_events(button_events, registered);
         }
     }
 }

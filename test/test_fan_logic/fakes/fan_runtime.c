@@ -21,6 +21,8 @@ static struct {
     gpio_isr_t handlers[32];
     void *args[32];
     uint32_t enabled;
+    uint32_t unavailable;
+    gpio_num_t config_failure, handler_failure;
     uint32_t levels;
     uint32_t bits;
     bool pending;
@@ -30,6 +32,20 @@ static struct {
     test_event_t during_debounce;
 } fake;
 static jmp_buf idle;
+
+void fail_button_setup(gpio_num_t config_pin, gpio_num_t handler_pin)
+{
+    fake.config_failure = config_pin;
+    fake.handler_failure = handler_pin;
+    fake.unavailable = BIT(config_pin) | BIT(handler_pin);
+}
+
+void fail_isr_service(void) { fake.unavailable = BUTTONS; }
+
+void inject_invalid_command(void)
+{
+    fake.queue[fake.queued++] = (fan_command_t){ .speed = FAN_SPEED_COUNT };
+}
 
 void reset_fan_runtime(void)
 {
@@ -47,7 +63,7 @@ void run_fan_task(test_event_t on_wait, test_event_t during_debounce)
         fan_task(NULL);
         TEST_FAIL_MESSAGE("fan_task returned unexpectedly");
     }
-    TEST_ASSERT_EQUAL_HEX32(BUTTONS, fake.enabled);
+    TEST_ASSERT_EQUAL_HEX32(BUTTONS & ~fake.unavailable, fake.enabled);
     TEST_ASSERT_EQUAL_UINT(0, fake.queued);
     TEST_ASSERT_TRUE(fake.during_debounce == NULL);
 }
@@ -79,18 +95,19 @@ esp_err_t gpio_set_level(gpio_num_t pin, uint32_t level)
 esp_err_t gpio_install_isr_service(int flags)
 {
     (void)flags;
-    return ESP_OK;
+    return fake.unavailable == BUTTONS ? ESP_FAIL : ESP_OK;
 }
 
 esp_err_t gpio_set_intr_type(gpio_num_t pin, int type)
 {
     TEST_ASSERT_BITS_HIGH(BIT(pin), BUTTONS);
     TEST_ASSERT_EQUAL_INT(GPIO_INTR_NEGEDGE, type);
-    return ESP_OK;
+    return pin == fake.config_failure ? ESP_FAIL : ESP_OK;
 }
 
 esp_err_t gpio_isr_handler_add(gpio_num_t pin, gpio_isr_t handler, void *arg)
 {
+    if (pin == fake.handler_failure) return ESP_FAIL;
     fake.handlers[pin] = handler;
     fake.args[pin] = arg;
     return gpio_intr_enable(pin);
