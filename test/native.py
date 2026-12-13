@@ -1,5 +1,6 @@
 """Link each Unity suite with the firmware modules it exercises."""
 
+import os
 from pathlib import Path
 
 Import("env")
@@ -15,6 +16,9 @@ suite = env.get("PIOTEST_RUNNING_NAME")
 if suite:
     env.Replace(SRC_FILTER=["+<%s>" % name for name in sources[suite]])
     env.Prepend(CPPPATH=[f"$PROJECT_TEST_DIR/{suite}/fakes"])
+
+if os.environ.get("SMARTFAN_COVERAGE") == "1":
+    env.Append(CCFLAGS=["--coverage", "-fprofile-abs-path"], LINKFLAGS=["--coverage"])
 
 if suite == "test_firebase":
     # Reuse the exact parser installed by the ESP-IDF component manager.
