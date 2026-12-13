@@ -326,4 +326,3 @@ The following checks are pending. Record the output pins, serial log and databas
 
 - [ESP-IDF programming guide](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/) · [FreeRTOS](https://www.freertos.org/) · [PlatformIO testing](https://docs.platformio.org/en/latest/advanced/unit-testing/index.html)
 - [Firebase Realtime Database REST API](https://firebase.google.com/docs/database/rest/start) · [Firebase web authentication](https://firebase.google.com/docs/auth/web/password-auth) · [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API)
-- Documentation follows the GitHub and project showcase guidance in **BCA152 Microcontrollers, Laboratory Activity 1**, Department of Computer Applications, MSU–IIT. The layout takes inspiration from [Regine Bermudo’s ESP32 Smart Home](https://github.com/REGINE-BERMUDO/ESP32_Smart_Home).
