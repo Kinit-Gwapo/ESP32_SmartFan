@@ -9,6 +9,17 @@ This project requires you to have your own hosted Firebase Realtime Database & F
 
 Run these commands from the project root in a PlatformIO terminal.
 
+### Firmware size
+
+Run `pio run -e esp32dev` and check the Flash line in the build summary.
+It measures usage against the 1 MiB application partition. The firmware
+uses ESP-IDF's `CONFIG_COMPILER_OPTIMIZATION_SIZE` (GCC `-Os`) to save space.
+
+For easier source-level debugging, run `pio run -e esp32dev -t menuconfig`
+and select **Compiler options > Optimization Level > Debug (-Og)**.
+This changes `sdkconfig.esp32dev`. Restore **Optimize for size** before
+comparing firmware sizes or committing the configuration.
+
 ### Static analysis
 
 ```sh
