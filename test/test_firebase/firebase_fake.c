@@ -30,7 +30,7 @@ void reset_firebase(void)
     fb = (fake_firebase_t){
         .online = true,
         .auth_status = 200, .auth_body = "{\"idToken\":\"test-token\"}",
-        .stream = "", .write_status = 200, .write_body = "{}",
+        .stream = "", .stream_status = 200, .write_status = 200, .write_body = "{}",
         .applied = FAN_NORMAL
     };
     in_uploader = false;
@@ -109,6 +109,11 @@ BaseType_t xQueueReceive(QueueHandle_t queue, void *item, TickType_t wait)
     if (!fb.state_pending) return pdFALSE;
     *(fan_speed_t *)item = fb.pending;
     fb.state_pending = false;
+    if (fb.after_dequeue) {
+        void (*inject)(void) = fb.after_dequeue;
+        fb.after_dequeue = NULL;
+        inject();
+    }
     return pdPASS;
 }
 
@@ -187,6 +192,7 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client)
         TEST_ASSERT_TRUE(cJSON_IsString(cJSON_GetObjectItem(request, "password")));
         TEST_ASSERT_TRUE(cJSON_IsTrue(cJSON_GetObjectItem(request, "returnSecureToken")));
         cJSON_Delete(request);
+        if (fb.disconnect_during_auth) fb.online = false;
         if (fb.auth_result != ESP_OK) return fb.auth_result;
         client->status = fb.auth_status;
         reply = fb.auth_body;
@@ -194,7 +200,8 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client)
         fb.streams++;
         TEST_ASSERT_NOT_NULL(strstr(cfg->url, "/fan/command.json?auth=test-token"));
         if (fb.while_listening) fb.while_listening();
-        client->status = 200;
+        if (fb.stream_result != ESP_OK) return fb.stream_result;
+        client->status = fb.stream_status;
         reply = fb.stream;
     } else {
         TEST_ASSERT_NOT_NULL(strstr(cfg->url, "/fan/state.json?auth=test-token"));
@@ -210,11 +217,11 @@ esp_err_t esp_http_client_perform(esp_http_client_handle_t client)
     while (left) {
         int count = left > 3 ? 3 : (int)left;
         esp_http_client_event_t event = {
-            .event_id = HTTP_EVENT_ON_DATA, .user_data = cfg->user_data,
+            .client = client, .event_id = HTTP_EVENT_ON_DATA, .user_data = cfg->user_data,
             .data = reply, .data_len = count
         };
-        esp_err_t result = cfg->event_handler(&event);
-        if (result != ESP_OK) return result;
+        /* ESP-IDF can deliver more body chunks after a callback returns ESP_FAIL. */
+        (void)cfg->event_handler(&event);
         reply += count;
         left -= count;
     }

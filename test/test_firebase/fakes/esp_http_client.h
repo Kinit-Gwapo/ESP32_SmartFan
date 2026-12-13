@@ -5,7 +5,9 @@
 
 enum { HTTP_METHOD_POST, HTTP_METHOD_GET, HTTP_METHOD_PUT };
 enum { HTTP_EVENT_ON_DATA };
+typedef struct http_client *esp_http_client_handle_t;
 typedef struct {
+    esp_http_client_handle_t client;
     int event_id;
     void *user_data;
     const void *data;
@@ -21,7 +23,6 @@ typedef struct {
     int timeout_ms, buffer_size, buffer_size_tx;
 } esp_http_client_config_t;
 
-typedef struct http_client *esp_http_client_handle_t;
 esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t *config);
 esp_err_t esp_http_client_set_header(esp_http_client_handle_t client, const char *key, const char *value);
 esp_err_t esp_http_client_set_post_field(esp_http_client_handle_t client, const char *data, int len);

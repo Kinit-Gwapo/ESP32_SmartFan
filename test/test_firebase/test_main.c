@@ -55,6 +55,25 @@ static void test_auth_failure_backoff_caps_at_five_minutes(void)
     TEST_ASSERT_EQUAL_UINT(0, fb.streams);
 }
 
+static void test_auth_http_error_does_not_publish_a_session(void)
+{
+    fb.auth_status = 401;
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(0, fb.streams);
+    TEST_ASSERT_FALSE(fb.state_pending);
+    TEST_ASSERT_EQUAL_UINT(10000, fb.waits[0]);
+}
+
+static void test_disconnect_during_login_resets_backoff(void)
+{
+    fb.auth_result = ESP_FAIL;
+    fb.disconnect_during_auth = true;
+    run_listener(2);
+    TEST_ASSERT_EQUAL_UINT(1, fb.sign_ins);
+    TEST_ASSERT_EQUAL_UINT(5000, fb.waits[0]);
+    TEST_ASSERT_EQUAL_UINT(1000, fb.waits[1]);
+}
+
 static void test_bad_auth_responses_never_open_a_stream(void)
 {
     const char *bad[] = {
@@ -102,6 +121,9 @@ static void test_only_complete_valid_root_commands_are_queued(void)
     fb.stream = "event: keep-alive\n" COMMAND(201, "low")
                 "event: unknown\n" COMMAND(202, "high")
                 "event: put\ndata: broken\n\n"
+                "event: put\ndata: {\"data\":null}\n\n"
+                "event: put\ndata: {\"path\":\"/\",\"data\":null}\n\n"
+                "event: patch\ndata: {\"path\":\"/\",\"data\":{\"speed\":1}}\n\n"
                 "event: patch\ndata: {\"path\":\"/speed\",\"data\":\"low\"}\n\n"
                 "event: put\ndata: {\"path\":\"/\",\"data\":{\"speed\":\"high\"}}\n\n"
                 "event: put\n" COMMAND(203, "invalid")
@@ -132,6 +154,23 @@ static void test_cancel_and_revocation_stop_processing_remaining_bytes(void)
     reset_firebase();
     fb.stream = "event: auth_revoked\n\n" "event: put\n" COMMAND(402, "off");
     run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(0, fb.submissions);
+}
+
+static void test_error_response_cannot_queue_a_command(void)
+{
+    fb.stream_status = 403;
+    fb.stream = "event: put\n" COMMAND(403, "high");
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(0, fb.submissions);
+}
+
+static void test_stream_transport_failure_reauthenticates(void)
+{
+    fb.stream_result = ESP_FAIL;
+    run_listener(2);
+    TEST_ASSERT_EQUAL_UINT(2, fb.sign_ins);
+    TEST_ASSERT_EQUAL_UINT(2, fb.streams);
     TEST_ASSERT_EQUAL_UINT(0, fb.submissions);
 }
 
@@ -188,6 +227,17 @@ static void test_uploads_only_latest_valid_speed_and_clears_session_on_exit(void
 static void retry_upload(void) { run_uploader(2); }
 static void restore_server(void) { fb.write_status = 200; }
 
+static void select_low(void) { firebase_state_changed(FAN_LOW); }
+
+static void test_speed_change_during_dequeue_replaces_older_upload(void)
+{
+    fb.while_listening = retry_upload;
+    fb.after_dequeue = select_low;
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(1, fb.writes);
+    TEST_ASSERT_EQUAL_STRING("{\"speed\":\"low\"}", fb.uploads[0]);
+}
+
 static void test_failed_upload_retries_the_pending_speed(void)
 {
     fb.write_status = 503;
@@ -235,16 +285,21 @@ int main(void)
     RUN_TEST(test_sign_in_opens_stream_and_queues_current_speed);
     RUN_TEST(test_rate_limit_waits_ten_minutes);
     RUN_TEST(test_auth_failure_backoff_caps_at_five_minutes);
+    RUN_TEST(test_auth_http_error_does_not_publish_a_session);
+    RUN_TEST(test_disconnect_during_login_resets_backoff);
     RUN_TEST(test_bad_auth_responses_never_open_a_stream);
     RUN_TEST(test_oversized_token_and_auth_response_are_rejected);
     RUN_TEST(test_fragmented_put_patch_and_multiline_data_are_processed);
     RUN_TEST(test_only_complete_valid_root_commands_are_queued);
     RUN_TEST(test_command_retries_after_queue_rejection_then_deduplicates);
     RUN_TEST(test_cancel_and_revocation_stop_processing_remaining_bytes);
+    RUN_TEST(test_error_response_cannot_queue_a_command);
+    RUN_TEST(test_stream_transport_failure_reauthenticates);
     RUN_TEST(test_overlong_line_discards_entire_event_and_recovers);
     RUN_TEST(test_oversized_multiline_event_discards_remaining_data);
     RUN_TEST(test_stream_rejects_trailing_content_after_json);
     RUN_TEST(test_uploads_only_latest_valid_speed_and_clears_session_on_exit);
+    RUN_TEST(test_speed_change_during_dequeue_replaces_older_upload);
     RUN_TEST(test_failed_upload_retries_the_pending_speed);
     RUN_TEST(test_new_speed_supersedes_a_failed_upload);
     RUN_TEST(test_oversized_upload_response_triggers_retry);

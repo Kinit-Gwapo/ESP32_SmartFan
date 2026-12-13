@@ -520,8 +520,12 @@ static esp_err_t sse_http_event_handler(esp_http_client_event_t *event)
 {
     sse_context_t *ctx = (sse_context_t *)event->user_data;
     if (ctx == NULL) return ESP_OK;
+    if (ctx->force_reconnect) return ESP_FAIL;
 
     if (event->event_id == HTTP_EVENT_ON_DATA && event->data != NULL && event->data_len > 0) {
+        /* Body callbacks run before esp_http_client_perform returns the final status. */
+        if (esp_http_client_get_status_code(event->client) != 200) return ESP_OK;
+
         const char *bytes = (const char *)event->data;
         for (int i = 0; i < event->data_len; ++i) {
             char ch = bytes[i];
