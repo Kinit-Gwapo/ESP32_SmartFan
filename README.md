@@ -25,10 +25,15 @@ retry the command.
 
 ### Unit tests
 
-The native Unity suite checks speed names, invalid inputs, and button debounce
-using the same `src/fan_logic.c` as the firmware. It needs a host compiler
-with `gcc` and `g++` on the terminal's PATH. It runs without an ESP32 or
-Firebase credentials.
+The native Unity suite compiles `src/fan.c` and `src/fan_logic.c` with warnings
+treated as errors. It needs `gcc` and `g++` on the terminal's PATH and runs
+without an ESP32 or Firebase credentials.
+
+The tests register the firmware's interrupt handlers with simulated GPIOs.
+They check output switching, debounce, simultaneous requests, queue overflow,
+and remote commands received during the one-second lockout. The test doubles
+in `test/test_fan_logic/fakes` simulate task notifications and delays. Actual
+interrupt timing and electrical behavior still need hardware verification.
 
 ```sh
 pio test -e native

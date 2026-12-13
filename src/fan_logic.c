@@ -2,8 +2,6 @@
 
 #include <string.h>
 
-#define DEBOUNCE_STABLE_COUNT 3
-
 static const char *const speed_names[FAN_SPEED_COUNT] = {
     [FAN_OFF]    = "off",
     [FAN_LOW]    = "low",
@@ -32,18 +30,4 @@ bool fan_speed_parse(const char *name, fan_speed_t *out)
         }
     }
     return false;
-}
-
-bool fan_button_update(fan_button_t *button, bool pressed)
-{
-    if (pressed == button->pressed) {
-        button->counter = 0;
-        return false;
-    }
-
-    if (++button->counter < DEBOUNCE_STABLE_COUNT) return false;
-
-    button->counter = 0;
-    button->pressed = pressed;
-    return pressed;
 }
