@@ -26,16 +26,9 @@
 #define OUTPUT_HIGH GPIO_NUM_25
 
 #define DEBOUNCE_SAMPLE_MS    10   /* how often the task samples the buttons */
-#define DEBOUNCE_STABLE_COUNT 3    /* samples in a row = 30 ms stable        */
 #define FAN_COMMAND_QUEUE_LENGTH 5
 
 static const char *TAG = "Fan";
-
-typedef struct {
-    gpio_num_t pin;
-    bool stable_state;    /* last confirmed level: true = released */
-    uint8_t counter;      /* how many samples in a row differ from it */
-} debounced_input_t;
 
 QueueHandle_t fan_command_queue = NULL;
 
@@ -43,11 +36,12 @@ QueueHandle_t fan_command_queue = NULL;
 static fan_speed_t current_speed = FAN_OFF;
 static portMUX_TYPE fan_state_mux = portMUX_INITIALIZER_UNLOCKED;
 
-static debounced_input_t inputs[FAN_SPEED_COUNT] = {
-    [FAN_OFF]    = { INPUT_OFF,    true, 0 },
-    [FAN_LOW]    = { INPUT_LOW,    true, 0 },
-    [FAN_NORMAL] = { INPUT_NORMAL, true, 0 },
-    [FAN_HIGH]   = { INPUT_HIGH,   true, 0 },
+static fan_button_t buttons[FAN_SPEED_COUNT];
+static const gpio_num_t input_pins[FAN_SPEED_COUNT] = {
+    [FAN_OFF]    = INPUT_OFF,
+    [FAN_LOW]    = INPUT_LOW,
+    [FAN_NORMAL] = INPUT_NORMAL,
+    [FAN_HIGH]   = INPUT_HIGH,
 };
 
 static const gpio_num_t output_pins[FAN_SPEED_COUNT] = {
@@ -57,29 +51,10 @@ static const gpio_num_t output_pins[FAN_SPEED_COUNT] = {
     [FAN_HIGH]   = OUTPUT_HIGH,
 };
 
-/* Returns true once per confirmed button press. */
-static bool debounce_update(debounced_input_t *input)
-{
-    bool raw = gpio_get_level(input->pin);
-
-    if (raw == input->stable_state) {
-        input->counter = 0;          /* no change, reset */
-        return false;
-    }
-
-    if (++input->counter >= DEBOUNCE_STABLE_COUNT) {
-        input->stable_state = raw;   /* change confirmed */
-        input->counter = 0;
-        return raw == false;         /* pressed = pin went low */
-    }
-
-    return false;                    /* still waiting for it to settle */
-}
-
 /* Turn all outputs off first, then the selected one on (break before make). */
 static void fan_set_speed(fan_speed_t speed)
 {
-    if(speed < FAN_OFF || speed >= FAN_SPEED_COUNT) return;
+    if (!fan_speed_is_valid(speed)) return;
 
     /* Do not generate reports for redundant selections */
     portENTER_CRITICAL(&fan_state_mux);
@@ -152,7 +127,7 @@ void fan_init(void)
 
 esp_err_t fan_command_submit(const fan_command_t *command)
 {
-    if(command == NULL || command->speed < FAN_OFF || command->speed > FAN_HIGH) return ESP_ERR_INVALID_ARG;
+    if (command == NULL || !fan_speed_is_valid(command->speed)) return ESP_ERR_INVALID_ARG;
 
     if(fan_command_queue == NULL) return ESP_ERR_INVALID_STATE;
 
@@ -172,7 +147,7 @@ void fan_task(void *pvParameters)
         fan_command_t command;
 
         if(xQueueReceive(fan_command_queue, &command, 0) == pdPASS) {
-            if(command.speed >= FAN_OFF && command.speed < FAN_SPEED_COUNT) {
+            if (fan_speed_is_valid(command.speed)) {
                 ESP_LOGI(TAG, "Applying remote command: id=%lld, speed=%d",
                               (long long)command.command_id,
                               (int)command.speed
@@ -185,7 +160,8 @@ void fan_task(void *pvParameters)
         }
 
         for (int i = 0; i < FAN_SPEED_COUNT; i++) {
-            if (debounce_update(&inputs[i])) {
+            bool pressed = gpio_get_level(input_pins[i]) == 0;
+            if (fan_button_update(&buttons[i], pressed)) {
                 fan_set_speed((fan_speed_t)i);
             }
         }

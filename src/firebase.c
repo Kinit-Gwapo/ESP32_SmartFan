@@ -82,21 +82,10 @@ typedef struct {
 
 
 
-static const char *fan_speed_name(fan_speed_t speed)
-{
-    switch(speed) {
-    case FAN_OFF: return "off";
-    case FAN_LOW: return "low";
-    case FAN_NORMAL: return "normal";
-    case FAN_HIGH: return "high";
-    default: return NULL;
-    }
-}
-
 /* fan_task only queues changes; it never performs network I/O. */
 void firebase_state_changed(fan_speed_t speed)
 {
-    if (speed < FAN_OFF || speed >= FAN_SPEED_COUNT || state_queue == NULL) {
+    if (!fan_speed_is_valid(speed) || state_queue == NULL) {
         return;
     }
 
@@ -372,15 +361,7 @@ static bool parse_fan_speed(const cJSON *value, fan_speed_t *out)
         return false;
     }
 
-    if (strcmp(value->valuestring, "off") == 0) {
-        *out = FAN_OFF;
-    } else if (strcmp(value->valuestring, "low") == 0) {
-        *out = FAN_LOW;
-    } else if (strcmp(value->valuestring, "normal") == 0) {
-        *out = FAN_NORMAL;
-    } else if (strcmp(value->valuestring, "high") == 0) {
-        *out = FAN_HIGH;
-    } else {
+    if (!fan_speed_parse(value->valuestring, out)) {
         ESP_LOGW(TAG, "Ignoring unknown fan speed");
         return false;
     }
