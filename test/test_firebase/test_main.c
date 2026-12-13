@@ -135,6 +135,37 @@ static void test_cancel_and_revocation_stop_processing_remaining_bytes(void)
     TEST_ASSERT_EQUAL_UINT(0, fb.submissions);
 }
 
+static void test_overlong_line_discards_entire_event_and_recovers(void)
+{
+    static char stream[1200];
+    snprintf(stream, sizeof(stream), "event: put\n%0768d" COMMAND(501, "high")
+             "event: put\n" COMMAND(502, "low"), 0);
+    fb.stream = stream;
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(1, fb.submissions);
+    TEST_ASSERT_TRUE(fb.accepted[0].command_id == 502);
+}
+
+static void test_oversized_multiline_event_discards_remaining_data(void)
+{
+    static char stream[2500];
+    snprintf(stream, sizeof(stream),
+             "event: patch\ndata: %0700d\ndata: %0700d\ndata: %0700d\n"
+             COMMAND(601, "high") "event: patch\n" COMMAND(602, "off"), 0, 0, 0);
+    fb.stream = stream;
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(1, fb.submissions);
+    TEST_ASSERT_TRUE(fb.accepted[0].command_id == 602);
+}
+
+static void test_stream_rejects_trailing_content_after_json(void)
+{
+    fb.stream = "event: put\ndata: {\"path\":\"/\",\"data\":"
+                "{\"commandId\":701,\"speed\":\"low\"}} extra\n\n";
+    run_listener(1);
+    TEST_ASSERT_EQUAL_UINT(0, fb.submissions);
+}
+
 static void upload_latest(void)
 {
     firebase_state_changed(FAN_LOW);
@@ -210,6 +241,9 @@ int main(void)
     RUN_TEST(test_only_complete_valid_root_commands_are_queued);
     RUN_TEST(test_command_retries_after_queue_rejection_then_deduplicates);
     RUN_TEST(test_cancel_and_revocation_stop_processing_remaining_bytes);
+    RUN_TEST(test_overlong_line_discards_entire_event_and_recovers);
+    RUN_TEST(test_oversized_multiline_event_discards_remaining_data);
+    RUN_TEST(test_stream_rejects_trailing_content_after_json);
     RUN_TEST(test_uploads_only_latest_valid_speed_and_clears_session_on_exit);
     RUN_TEST(test_failed_upload_retries_the_pending_speed);
     RUN_TEST(test_new_speed_supersedes_a_failed_upload);

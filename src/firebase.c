@@ -73,6 +73,7 @@ typedef struct {
     char event_name[64];
     char data[SSE_DATA_SIZE];
     size_t data_length;
+    bool discard_event;
     bool force_reconnect;
 } sse_context_t;
 
@@ -424,7 +425,7 @@ static void submit_complete_command(const cJSON *data)
 
 static void process_sse_message(sse_context_t *ctx)
 {
-    if (ctx->event_name[0] == '\0') {
+    if (ctx->discard_event || ctx->event_name[0] == '\0') {
         goto cleanup;
     }
 
@@ -446,7 +447,7 @@ static void process_sse_message(sse_context_t *ctx)
         goto cleanup;
     }
 
-    cJSON *root = cJSON_Parse(ctx->data);
+    cJSON *root = cJSON_ParseWithOpts(ctx->data, NULL, true);
 
     if (root == NULL) {
         ESP_LOGW(TAG, "Could not parse Firebase SSE payload");
@@ -481,6 +482,7 @@ static void process_sse_message(sse_context_t *ctx)
     cJSON_Delete(root);
 
 cleanup:
+    ctx->discard_event = false;
     ctx->event_name[0] = '\0';
     ctx->data_length = 0;
     ctx->data[0] = '\0';
@@ -491,8 +493,8 @@ static void process_sse_line(sse_context_t *ctx)
     ctx->line[ctx->line_length] = '\0';
     if (ctx->line_length == 0) {
         process_sse_message(ctx);
-    } else if (ctx->line[0] == ':') {
-        /* SSE comment/heartbeat. */
+    } else if (ctx->discard_event || ctx->line[0] == ':') {
+        /* Ignore comments and all lines of a rejected event until the blank line. */
     } else if (strncmp(ctx->line, "event:", 6) == 0) {
         const char *value = ctx->line + 6;
         while (*value == ' ') value++;
@@ -508,8 +510,7 @@ static void process_sse_line(sse_context_t *ctx)
             ctx->data[ctx->data_length] = '\0';
         } else {
             ESP_LOGW(TAG, "Firebase SSE event exceeded buffer; dropping event");
-            ctx->data_length = 0;
-            ctx->data[0] = '\0';
+            ctx->discard_event = true;
         }
     }
     ctx->line_length = 0;
@@ -530,9 +531,10 @@ static esp_err_t sse_http_event_handler(esp_http_client_event_t *event)
                 if (ctx->force_reconnect) return ESP_FAIL;
             } else if (ctx->line_length + 1 < sizeof(ctx->line)) {
                 ctx->line[ctx->line_length++] = ch;
-            } else {
-                ESP_LOGW(TAG, "Firebase SSE line too long; dropping line");
-                ctx->line_length = 0;
+            } else if (!ctx->discard_event) {
+                /* Keep the line nonempty so its newline cannot end the event. */
+                ESP_LOGW(TAG, "Firebase SSE line too long; dropping event");
+                ctx->discard_event = true;
             }
         }
     }
