@@ -14,7 +14,9 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 
-#include "limits.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define FIREBASE_DATABASE_URL "DATABASE_URL"
 #define FIREBASE_API_KEY "WEB_API_KEY"
@@ -22,6 +24,7 @@
 #define FIREBASE_AUTH_PASSWORD "AUTH_PASS"
 
 #define AUTH_RESPONSE_SIZE 4096
+#define AUTH_RETRY_MAX_MS (5U * 60U * 1000U)
 #define AUTH_TASK_STACK (12 * 1024) // Not Finalized for it is not validated rigorously
 #define TOKEN_SIZE 2048
 #define SSE_LINE_SIZE 768
@@ -338,11 +341,11 @@ static esp_err_t firebase_sign_in(char *token_out, size_t token_capacity)
         return ESP_FAIL;
     }
 
-    cJSON *root = cJSON_Parse(response.body);
+    cJSON *root = cJSON_ParseWithOpts(response.body, NULL, true);
     if (root == NULL) return ESP_ERR_INVALID_RESPONSE;
     const cJSON *token = cJSON_GetObjectItemCaseSensitive(root, "idToken");
 
-    if (!cJSON_IsString(token) || token->valuestring == NULL ||
+    if (!cJSON_IsString(token) || token->valuestring == NULL || token->valuestring[0] == '\0' ||
         strlen(token->valuestring) + 1 > token_capacity) {
         cJSON_Delete(root);
         ESP_LOGE(TAG, "Sign-in response had no usable ID token");
@@ -590,6 +593,7 @@ static esp_err_t firebase_listen_once(const char *token)
 
 
 static void firebase_auth_listener_task(void *pvParameters) {
+    (void)pvParameters;
     uint32_t retry_ms = 5000;
 
     while(true) {
@@ -607,7 +611,7 @@ static void firebase_auth_listener_task(void *pvParameters) {
         if(err == ESP_OK) {
             retry_ms = 5000;
 
-            /* Publish a fresh auth sesion, then request one full state sync */
+            /* Publish a fresh auth session, then request one full state sync */
             auth_session_set(token);
             fan_speed_t actual_speed = fan_get_speed();
             if(state_queue != NULL) {
@@ -621,7 +625,7 @@ static void firebase_auth_listener_task(void *pvParameters) {
         } else if(!network_is_connected()) {
             retry_ms = 5000;
         } else {
-            retry_ms = (retry_ms >= 300000) ? 300000 : retry_ms * 2;
+            retry_ms = retry_ms >= AUTH_RETRY_MAX_MS / 2 ? AUTH_RETRY_MAX_MS : retry_ms * 2;
         }
 
         /* Treat each listener session ending as auth/session loss */
