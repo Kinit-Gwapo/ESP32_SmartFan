@@ -19,6 +19,28 @@ Cppcheck analyzes the project sources with a 32-bit data model and skips SDK
 package headers. The command fails on any finding. Run `pio run -e esp32dev`
 to check the firmware against the actual ESP-IDF headers and compiler.
 
+If Windows reports `WinError 32` under `managed_components`, a process has
+a dependency file open. Let any other build or IDE configuration finish and
+retry the command.
+
+### Unit tests
+
+The native Unity suite checks speed names, invalid inputs, and button debounce
+using the same `src/fan_logic.c` as the firmware. It needs a host compiler
+with `gcc` and `g++` on the terminal's PATH. It runs without an ESP32 or
+Firebase credentials.
+
+```sh
+pio test -e native
+```
+
+On Windows, if you unpacked portable MinGW-w64 under `.pio/host-tools`, run
+this in the same PowerShell terminal before starting the tests.
+
+```powershell
+$env:Path = "$PWD\.pio\host-tools\mingw64\bin;$env:Path"
+```
+
 # References
 
 #### Firebase Realtime Database & API References
