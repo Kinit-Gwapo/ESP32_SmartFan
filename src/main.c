@@ -16,6 +16,8 @@ void tasks_init() {
     if(result != pdPASS) ESP_LOGE(TAG, "Failed to create fan task");
 }
 
+/* ESP-IDF calls this entry point from outside the application sources. */
+// cppcheck-suppress unusedFunction
 void app_main(void) {
     fan_init();
     tasks_init();

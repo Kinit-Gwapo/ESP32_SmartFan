@@ -18,13 +18,7 @@ bool fan_speed_is_valid(fan_speed_t speed);
 const char *fan_speed_name(fan_speed_t speed);
 bool fan_speed_parse(const char *name, fan_speed_t *out);
 
-/* Zero initialization represents a released button. */
-typedef struct {
-    bool pressed;
-    uint8_t counter;
-} fan_button_t;
-
-/* Returns true once per press, after three consecutive matching samples. */
-bool fan_button_update(fan_button_t *button, bool pressed);
+/* Accept exact integer command IDs in the JSON safe integer range. */
+bool fan_command_id_parse(double number, int64_t *out);
 
 #endif /* FAN_LOGIC_H */

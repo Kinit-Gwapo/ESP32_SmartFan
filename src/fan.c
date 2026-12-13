@@ -65,7 +65,7 @@ static portMUX_TYPE fan_state_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static void fan_set_speed(fan_speed_t speed)
 {
-    if (speed < FAN_OFF || speed >= FAN_SPEED_COUNT) {
+    if (!fan_speed_is_valid(speed)) {
         return;
     }
 
@@ -143,7 +143,7 @@ static void fan_buttons_enable_interrupts(void)
     }
 }
 
-static bool fan_process_button_events(uint32_t button_events)
+static void fan_process_button_events(uint32_t button_events)
 {
     /* Register the initial press immediately, without requiring the button to remain held. */
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
@@ -163,16 +163,13 @@ static bool fan_process_button_events(uint32_t button_events)
 
     vTaskDelay(pdMS_TO_TICKS(BUTTON_DEBOUNCE_MS));
 
-    /* Discard any stale button notifications from before/during lockout,
-       without clearing a pending remote-command notification. */
+    /* Drop stale button bits. The task drains the command queue before waiting again. */
     uint32_t ignored_button_events = 0;
     xTaskNotifyWait(0, BUTTON_EVENT_MASK, &ignored_button_events, 0);
 
     for (int i = 0; i < FAN_SPEED_COUNT; i++) {
         gpio_intr_enable(input_pins[i]);
     }
-
-    return false;
 }
 
 static void fan_process_remote_commands(void)
@@ -180,9 +177,7 @@ static void fan_process_remote_commands(void)
     fan_command_t command;
 
     while (xQueueReceive(fan_command_queue, &command, 0) == pdPASS) {
-        if (command.speed < FAN_OFF ||
-            command.speed >= FAN_SPEED_COUNT) {
-
+        if (!fan_speed_is_valid(command.speed)) {
             ESP_LOGW(TAG, "Ignoring invalid fan command");
             continue;
         }
@@ -198,9 +193,7 @@ static void fan_process_remote_commands(void)
 
 esp_err_t fan_command_submit(const fan_command_t *command)
 {
-    if (command == NULL ||
-        command->speed < FAN_OFF ||
-        command->speed >= FAN_SPEED_COUNT) {
+    if (command == NULL || !fan_speed_is_valid(command->speed)) {
         return ESP_ERR_INVALID_ARG;
     }
 
@@ -280,6 +273,7 @@ void fan_init(void)
 
 void fan_task(void *pvParameters)
 {
+    (void)pvParameters;
     fan_task_handle = xTaskGetCurrentTaskHandle();
     fan_buttons_enable_interrupts();
     ESP_LOGI(TAG, "Fan task started");
@@ -295,12 +289,7 @@ void fan_task(void *pvParameters)
 
         uint32_t button_events = notification & BUTTON_EVENT_MASK;
         if (button_events != 0) {
-            bool remote_command_received =
-                fan_process_button_events(button_events);
-
-            if (remote_command_received) {
-                fan_process_remote_commands();
-            }
+            fan_process_button_events(button_events);
         }
     }
 }
