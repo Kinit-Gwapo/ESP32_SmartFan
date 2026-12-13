@@ -1,0 +1,22 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title">
+<title id="title">ESP32 Smart Fan — four speed selections, local buttons and voice control</title>
+<defs>
+ <linearGradient id="bg"><stop stop-color="#101627"/><stop offset="1" stop-color="#212950"/></linearGradient>
+ <linearGradient id="blade" x2="1" y2="1"><stop stop-color="#78f1dc"/><stop offset="1" stop-color="#789cff"/></linearGradient>
+ <path id="b" d="M0 0 Q-74 -63 -18 -96 C35 -112 76 -64 45 -57 Q8 -46 0 0" fill="url(#blade)"/>
+ <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.2" fill="#869fff" opacity=".22"/></pattern>
+</defs>
+<rect width="1200" height="300" rx="24" fill="url(#bg)"/>
+<rect width="1200" height="300" fill="url(#grid)"/>
+<g font-family="Verdana, sans-serif">
+<text x="68" y="68" fill="#72ebd7" font-size="17" letter-spacing="4">BCA152  /  MICROCONTROLLERS</text>
+<text x="64" y="152" fill="#f1f3ff" font-size="76" font-weight="bold">ESP32 Smart Fan</text>
+<text x="68" y="205" fill="#bbcbff" font-size="24">Push a button or speak a command</text>
+<text x="68" y="255" fill="#87efd9" font-size="16" letter-spacing="4">OFF   /   LOW   /   NORMAL   /   HIGH</text>
+</g>
+<g transform="translate(990 150)">
+<circle r="130" stroke="#839aff" fill="#11172b" stroke-width="2"/>
+<circle r="118" stroke="#7de8db" stroke-dasharray="2 10" fill="none" stroke-width="4"/>
+<use href="#b"/><use href="#b" transform="rotate(90)"/><use href="#b" transform="rotate(180)"/><use href="#b" transform="rotate(270)"/>
+<circle r="22" fill="#171e35" stroke="#aff7fc" stroke-width="5"/>
+</g></svg>
