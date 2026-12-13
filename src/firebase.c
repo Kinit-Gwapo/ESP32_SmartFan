@@ -644,7 +644,8 @@ static void firebase_auth_listener_task(void *pvParameters) {
                 (void)xQueueOverwrite(state_queue, &actual_speed);
             }
             ESP_LOGI(TAG, "Listening for updates at /fan/command");
-            err = firebase_listen_once(token);
+            /* Every stream exit triggers the same session cleanup and retry. */
+            (void)firebase_listen_once(token);
         } else if(err == ESP_ERR_NOT_ALLOWED) {
             retry_ms = 10 * 60 * 1000; /* 10 minutes */
         } else if(!network_is_connected()) {
