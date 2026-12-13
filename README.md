@@ -15,9 +15,20 @@ Run these commands from the project root in a PlatformIO terminal.
 pio check -e esp32dev --fail-on-defect low --fail-on-defect medium --fail-on-defect high
 ```
 
-Cppcheck analyzes the project sources with a 32-bit data model and skips SDK
-package headers. The command fails on any finding. Run `pio run -e esp32dev`
-to check the firmware against the actual ESP-IDF headers and compiler.
+PlatformIO runs Cppcheck on each source file with a 32-bit data model and
+skips SDK package headers. The command fails on any finding. To detect unused
+functions across files, run Cppcheck on the whole firmware in one invocation.
+
+```sh
+cppcheck --platform=unix32 --enable=unusedFunction --inline-suppr --error-exitcode=1 -Iinclude src
+```
+
+On Windows, PlatformIO's copy of `cppcheck.exe` is usually in
+`$HOME\.platformio\packages\tool-cppcheck`. The only unused-function
+exception is `app_main`, which ESP-IDF calls at startup.
+
+Run `pio run -e esp32dev` to build the firmware. GCC also analyzes execution
+paths in project sources with `-fanalyzer` using the actual ESP-IDF headers.
 
 If Windows reports `WinError 32` under `managed_components`, a process has
 a dependency file open. Let any other build or IDE configuration finish and
