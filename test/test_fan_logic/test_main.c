@@ -1,6 +1,7 @@
 #include "fan_logic.h"
 #include "fan_runtime.h"
 
+#include <math.h>
 #include <unity.h>
 
 void setUp(void) { reset_fan_runtime(); }
@@ -44,6 +45,36 @@ static void test_invalid_names_leave_the_speed_unchanged(void)
         TEST_ASSERT_EQUAL_INT(FAN_NORMAL, speed);
     }
     TEST_ASSERT_FALSE(fan_speed_parse("high", NULL));
+}
+
+static void test_command_ids_preserve_exact_integers_at_both_limits(void)
+{
+    const int64_t ids[] = { -9007199254740991LL, -1, 0, 12345678901LL, 9007199254740991LL };
+    for (size_t i = 0; i < sizeof(ids) / sizeof(ids[0]); i++) {
+        int64_t parsed = 42;
+        TEST_ASSERT_TRUE(fan_command_id_parse((double)ids[i], &parsed));
+        TEST_ASSERT_TRUE(parsed == ids[i]);
+    }
+}
+
+static void test_command_ids_reject_fractions_and_unsafe_integers(void)
+{
+    const double invalid[] = { -9007199254740992.0, -0.25, 1.5, 9007199254740992.0 };
+    int64_t parsed = 42;
+    for (size_t i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
+        TEST_ASSERT_FALSE(fan_command_id_parse(invalid[i], &parsed));
+        TEST_ASSERT_TRUE(parsed == 42);
+    }
+    TEST_ASSERT_FALSE(fan_command_id_parse(1, NULL));
+}
+
+static void test_command_ids_reject_nonfinite_numbers(void)
+{
+    int64_t parsed = 42;
+    TEST_ASSERT_FALSE(fan_command_id_parse(NAN, &parsed));
+    TEST_ASSERT_FALSE(fan_command_id_parse(INFINITY, &parsed));
+    TEST_ASSERT_FALSE(fan_command_id_parse(-INFINITY, &parsed));
+    TEST_ASSERT_TRUE(parsed == 42);
 }
 
 static void test_startup_selects_off_without_reporting(void)
@@ -201,6 +232,9 @@ int main(void)
     RUN_TEST(test_firebase_speed_names_round_trip);
     RUN_TEST(test_out_of_range_speeds_have_no_name);
     RUN_TEST(test_invalid_names_leave_the_speed_unchanged);
+    RUN_TEST(test_command_ids_preserve_exact_integers_at_both_limits);
+    RUN_TEST(test_command_ids_reject_fractions_and_unsafe_integers);
+    RUN_TEST(test_command_ids_reject_nonfinite_numbers);
     RUN_TEST(test_startup_selects_off_without_reporting);
     RUN_TEST(test_manual_speed_buttons_select_their_outputs);
     RUN_TEST(test_manual_off_follows_a_simultaneous_remote_command);

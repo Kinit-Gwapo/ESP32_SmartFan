@@ -1,5 +1,6 @@
 #include "fan_logic.h"
 
+#include <math.h>
 #include <string.h>
 
 static const char *const speed_names[FAN_SPEED_COUNT] = {
@@ -30,4 +31,19 @@ bool fan_speed_parse(const char *name, fan_speed_t *out)
         }
     }
     return false;
+}
+
+bool fan_command_id_parse(double number, int64_t *out)
+{
+    const double max_safe_integer = 9007199254740991.0; /* 2^53 - 1 */
+    if (out == NULL || !isfinite(number) ||
+        number < -max_safe_integer || number > max_safe_integer) {
+        return false;
+    }
+
+    int64_t id = (int64_t)number;
+    if ((double)id != number) return false;
+
+    *out = id;
+    return true;
 }

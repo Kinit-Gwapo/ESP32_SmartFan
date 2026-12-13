@@ -371,21 +371,10 @@ static bool parse_fan_speed(const cJSON *value, fan_speed_t *out)
 
 static bool parse_command_id(const cJSON *value, int64_t *out)
 {
-    if (!cJSON_IsNumber(value) || out == NULL) {
-        return false;
-    }
-
-    double number = value->valuedouble;
-
-    /* Keep within the exact-integer range of a JSON double. */
-    if (number < -9007199254740991.0 ||
-        number >  9007199254740991.0 ||
-        number != (double)(int64_t)number) {
+    if (!cJSON_IsNumber(value) || !fan_command_id_parse(value->valuedouble, out)) {
         ESP_LOGW(TAG, "Ignoring invalid command ID");
         return false;
     }
-
-    *out = (int64_t)number;
     return true;
 }
 
