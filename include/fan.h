@@ -1,16 +1,9 @@
 #ifndef FAN_H
 #define FAN_H
 
-#include "stdint.h"
+#include <stdint.h>
 #include "esp_err.h"
-
-typedef enum {
-    FAN_OFF = 0,
-    FAN_LOW,
-    FAN_NORMAL,
-    FAN_HIGH,
-    FAN_SPEED_COUNT
-} fan_speed_t;
+#include "fan_logic.h"
 
 typedef struct {
     fan_speed_t speed;
