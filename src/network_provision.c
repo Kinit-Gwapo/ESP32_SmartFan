@@ -168,6 +168,10 @@ static esp_err_t wifi_post_handler(httpd_req_t *req)
         }
         received += (size_t)ret;
     }
+    if (memchr(body, '\0', received) != NULL) {
+        httpd_resp_set_status(req, "400 Bad Request");
+        return httpd_resp_sendstr(req, "Invalid form encoding.");
+    }
     body[received] = '\0';
 
     char *saveptr = NULL;
@@ -193,7 +197,7 @@ static esp_err_t wifi_post_handler(httpd_req_t *req)
                 httpd_resp_set_status(req, "400 Bad Request");
                 return httpd_resp_sendstr(req, "SSID must be 1 to 32 bytes.");
             }
-            memcpy(ssid, value, len);
+            memcpy(ssid, value, len + 1);
             got_ssid = true;
         } else if (strcmp(field, "password") == 0) {
             size_t len = strlen(value);
@@ -205,7 +209,7 @@ static esp_err_t wifi_post_handler(httpd_req_t *req)
                     "or 8 to 63 characters for a password-protected network."
                 );
             }
-            memcpy(password, value, len);
+            memcpy(password, value, len + 1);
         }
     }
     
@@ -240,6 +244,7 @@ static void wifi_event_handler(void *arg,
                                int32_t event_id,
                                void *event_data)
 {
+    (void)arg;
     if (event_base == WIFI_EVENT) {
         switch (event_id) {
         case WIFI_EVENT_STA_START:
@@ -290,6 +295,8 @@ static void ip_event_handler(void *arg,
                              int32_t event_id,
                              void *event_data)
 {
+    (void)arg;
+    (void)event_base;
     if (event_id != IP_EVENT_STA_GOT_IP) {
         return;
     }
@@ -338,7 +345,7 @@ static void apply_station_config(wifi_config_t *config)
         EVENT_STA_CONFIGURED
     );
     ESP_LOGI(TAG,
-             "Wi-Fi configuration applied for SSID: %s",
+             "Wi-Fi configuration applied for SSID: %.32s",
              (char *)config->sta.ssid);
 
     xEventGroupSetBits(
@@ -349,6 +356,8 @@ static void apply_station_config(wifi_config_t *config)
 
 void network_init(void)
 {
+    reconnect_active = false;
+    reconnect_exhausted = false;
     wifi_event_group = xEventGroupCreate();
     if (wifi_event_group == NULL) {
         ESP_LOGE(TAG, "Failed to create Wi-Fi event group");
