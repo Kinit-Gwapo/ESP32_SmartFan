@@ -36,19 +36,10 @@ retry the command.
 
 ### Unit tests
 
-The native Unity suite compiles `src/fan.c` and `src/fan_logic.c` with warnings
-treated as errors. It needs `gcc` and `g++` on the terminal's PATH and runs
-without an ESP32 or Firebase credentials.
-
-The tests register the firmware's interrupt handlers with simulated GPIOs.
-They check output switching, debounce, simultaneous requests, queue overflow,
-and remote commands received during the one-second lockout. The test doubles
-in `test/test_fan_logic/fakes` simulate task notifications and delays. Actual
-interrupt timing and electrical behavior still need hardware verification.
-
-```sh
-pio test -e native
-```
+The native Unity suites run on a computer with `gcc` and `g++` on PATH.
+Build the firmware once with `pio run -e esp32dev` to install the managed
+cJSON parser used by the Firebase suite. Tests use simulated devices, clocks,
+FreeRTOS calls and HTTP responses. No board or Firebase credentials are required.
 
 On Windows, if you unpacked portable MinGW-w64 under `.pio/host-tools`, run
 this in the same PowerShell terminal before starting the tests.
@@ -56,6 +47,22 @@ this in the same PowerShell terminal before starting the tests.
 ```powershell
 $env:Path = "$PWD\.pio\host-tools\mingw64\bin;$env:Path"
 ```
+
+Run all suites with `pio test -e native`. Use `-f` to select one suite,
+for example `pio test -e native -f test_network`.
+
+| Suite | Behavior under test |
+| --- | --- |
+| `test_startup` | Initialization order and network task creation failure |
+| `test_fan_logic` | Speed mapping, command IDs, GPIO interrupts, debounce and queued commands |
+| `test_network` | Wi-Fi forms, saved networks, NVS recovery and reconnect timing |
+| `test_firebase` | Sign-in, retry limits, command streams, duplicate IDs and state uploads |
+
+For coverage, run `python test/run_coverage.py` with PlatformIO and GCC's
+`gcov` on PATH. It runs the tests in a fresh temporary build directory and
+reports functions, executable lines and branches for the C files in `src`.
+Actual GPIO timing, Wi-Fi connectivity and live Firebase behavior require
+separate integration testing.
 
 # References
 

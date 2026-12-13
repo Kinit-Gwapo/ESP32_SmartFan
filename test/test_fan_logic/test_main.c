@@ -194,6 +194,30 @@ static void test_duplicate_remote_speed_is_reported_only_once(void)
     TEST_ASSERT_EQUAL_UINT(0, debounce_count);
 }
 
+static void test_failed_gpio_registrations_stay_disabled_after_debounce(void)
+{
+    fail_button_setup(GPIO_NUM_19, GPIO_NUM_21);
+    run_fan_task(press_high, NULL);
+    TEST_ASSERT_EQUAL_INT(FAN_HIGH, fan_get_speed());
+    TEST_ASSERT_EQUAL_UINT(1, debounce_count);
+}
+
+static void test_remote_control_survives_isr_service_failure(void)
+{
+    fail_isr_service();
+    run_fan_task(repeat_remote_speed, NULL);
+    TEST_ASSERT_EQUAL_INT(FAN_HIGH, fan_get_speed());
+    TEST_ASSERT_EQUAL_UINT(0, debounce_count);
+}
+
+static void test_invalid_queued_item_does_not_block_the_next_command(void)
+{
+    inject_invalid_command();
+    run_fan_task(repeat_remote_speed, NULL);
+    TEST_ASSERT_EQUAL_UINT(1, report_count);
+    TEST_ASSERT_EQUAL_INT(FAN_HIGH, reports[0]);
+}
+
 static void test_invalid_commands_are_rejected(void)
 {
     fan_command_t command = { .speed = FAN_SPEED_COUNT };
@@ -242,6 +266,9 @@ int main(void)
     RUN_TEST(test_lockout_ignores_buttons_and_preserves_remote_commands);
     RUN_TEST(test_pending_button_interrupt_is_discarded_before_reenabling);
     RUN_TEST(test_duplicate_remote_speed_is_reported_only_once);
+    RUN_TEST(test_failed_gpio_registrations_stay_disabled_after_debounce);
+    RUN_TEST(test_remote_control_survives_isr_service_failure);
+    RUN_TEST(test_invalid_queued_item_does_not_block_the_next_command);
     RUN_TEST(test_invalid_commands_are_rejected);
     RUN_TEST(test_queue_overflow_keeps_the_first_five_commands);
     return UNITY_END();

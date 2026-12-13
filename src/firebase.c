@@ -14,7 +14,9 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 
-#include "limits.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define FIREBASE_DATABASE_URL "DATABASE_URL"
 #define FIREBASE_API_KEY "WEB_API_KEY"
@@ -22,6 +24,7 @@
 #define FIREBASE_AUTH_PASSWORD "AUTH_PASS"
 
 #define AUTH_RESPONSE_SIZE 4096
+#define AUTH_RETRY_MAX_MS (5U * 60U * 1000U)
 #define AUTH_TASK_STACK (12 * 1024) // Not Finalized for it is not validated rigorously
 #define TOKEN_SIZE 2048
 #define SSE_LINE_SIZE 768
@@ -70,6 +73,7 @@ typedef struct {
     char event_name[64];
     char data[SSE_DATA_SIZE];
     size_t data_length;
+    bool discard_event;
     bool force_reconnect;
 } sse_context_t;
 
@@ -338,11 +342,11 @@ static esp_err_t firebase_sign_in(char *token_out, size_t token_capacity)
         return ESP_FAIL;
     }
 
-    cJSON *root = cJSON_Parse(response.body);
+    cJSON *root = cJSON_ParseWithOpts(response.body, NULL, true);
     if (root == NULL) return ESP_ERR_INVALID_RESPONSE;
     const cJSON *token = cJSON_GetObjectItemCaseSensitive(root, "idToken");
 
-    if (!cJSON_IsString(token) || token->valuestring == NULL ||
+    if (!cJSON_IsString(token) || token->valuestring == NULL || token->valuestring[0] == '\0' ||
         strlen(token->valuestring) + 1 > token_capacity) {
         cJSON_Delete(root);
         ESP_LOGE(TAG, "Sign-in response had no usable ID token");
@@ -421,7 +425,7 @@ static void submit_complete_command(const cJSON *data)
 
 static void process_sse_message(sse_context_t *ctx)
 {
-    if (ctx->event_name[0] == '\0') {
+    if (ctx->discard_event || ctx->event_name[0] == '\0') {
         goto cleanup;
     }
 
@@ -443,7 +447,7 @@ static void process_sse_message(sse_context_t *ctx)
         goto cleanup;
     }
 
-    cJSON *root = cJSON_Parse(ctx->data);
+    cJSON *root = cJSON_ParseWithOpts(ctx->data, NULL, true);
 
     if (root == NULL) {
         ESP_LOGW(TAG, "Could not parse Firebase SSE payload");
@@ -478,6 +482,7 @@ static void process_sse_message(sse_context_t *ctx)
     cJSON_Delete(root);
 
 cleanup:
+    ctx->discard_event = false;
     ctx->event_name[0] = '\0';
     ctx->data_length = 0;
     ctx->data[0] = '\0';
@@ -488,8 +493,8 @@ static void process_sse_line(sse_context_t *ctx)
     ctx->line[ctx->line_length] = '\0';
     if (ctx->line_length == 0) {
         process_sse_message(ctx);
-    } else if (ctx->line[0] == ':') {
-        /* SSE comment/heartbeat. */
+    } else if (ctx->discard_event || ctx->line[0] == ':') {
+        /* Ignore comments and all lines of a rejected event until the blank line. */
     } else if (strncmp(ctx->line, "event:", 6) == 0) {
         const char *value = ctx->line + 6;
         while (*value == ' ') value++;
@@ -505,8 +510,7 @@ static void process_sse_line(sse_context_t *ctx)
             ctx->data[ctx->data_length] = '\0';
         } else {
             ESP_LOGW(TAG, "Firebase SSE event exceeded buffer; dropping event");
-            ctx->data_length = 0;
-            ctx->data[0] = '\0';
+            ctx->discard_event = true;
         }
     }
     ctx->line_length = 0;
@@ -516,8 +520,12 @@ static esp_err_t sse_http_event_handler(esp_http_client_event_t *event)
 {
     sse_context_t *ctx = (sse_context_t *)event->user_data;
     if (ctx == NULL) return ESP_OK;
+    if (ctx->force_reconnect) return ESP_FAIL;
 
     if (event->event_id == HTTP_EVENT_ON_DATA && event->data != NULL && event->data_len > 0) {
+        /* Body callbacks run before esp_http_client_perform returns the final status. */
+        if (esp_http_client_get_status_code(event->client) != 200) return ESP_OK;
+
         const char *bytes = (const char *)event->data;
         for (int i = 0; i < event->data_len; ++i) {
             char ch = bytes[i];
@@ -527,9 +535,10 @@ static esp_err_t sse_http_event_handler(esp_http_client_event_t *event)
                 if (ctx->force_reconnect) return ESP_FAIL;
             } else if (ctx->line_length + 1 < sizeof(ctx->line)) {
                 ctx->line[ctx->line_length++] = ch;
-            } else {
-                ESP_LOGW(TAG, "Firebase SSE line too long; dropping line");
-                ctx->line_length = 0;
+            } else if (!ctx->discard_event) {
+                /* Keep the line nonempty so its newline cannot end the event. */
+                ESP_LOGW(TAG, "Firebase SSE line too long; dropping event");
+                ctx->discard_event = true;
             }
         }
     }
@@ -590,6 +599,7 @@ static esp_err_t firebase_listen_once(const char *token)
 
 
 static void firebase_auth_listener_task(void *pvParameters) {
+    (void)pvParameters;
     uint32_t retry_ms = 5000;
 
     while(true) {
@@ -607,7 +617,7 @@ static void firebase_auth_listener_task(void *pvParameters) {
         if(err == ESP_OK) {
             retry_ms = 5000;
 
-            /* Publish a fresh auth sesion, then request one full state sync */
+            /* Publish a fresh auth session, then request one full state sync */
             auth_session_set(token);
             fan_speed_t actual_speed = fan_get_speed();
             if(state_queue != NULL) {
@@ -621,7 +631,7 @@ static void firebase_auth_listener_task(void *pvParameters) {
         } else if(!network_is_connected()) {
             retry_ms = 5000;
         } else {
-            retry_ms = (retry_ms >= 300000) ? 300000 : retry_ms * 2;
+            retry_ms = retry_ms >= AUTH_RETRY_MAX_MS / 2 ? AUTH_RETRY_MAX_MS : retry_ms * 2;
         }
 
         /* Treat each listener session ending as auth/session loss */

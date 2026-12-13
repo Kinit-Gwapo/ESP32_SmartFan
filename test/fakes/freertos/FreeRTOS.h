@@ -9,6 +9,7 @@ typedef int portMUX_TYPE;
 #define pdFALSE 0
 #define pdTRUE 1
 #define pdPASS pdTRUE
+#define pdFAIL pdFALSE
 #define portMAX_DELAY UINT32_MAX
 #define pdMS_TO_TICKS(ms) (ms)
 #define portMUX_INITIALIZER_UNLOCKED 0

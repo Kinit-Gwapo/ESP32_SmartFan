@@ -1,11 +1,11 @@
 
-This directory is intended for PlatformIO Test Runner and project tests.
+Run pio test -e native from the repository root. See README.md for prerequisites
+and coverage instructions.
 
-Unit Testing is a software testing method by which individual units of
-source code, sets of one or more MCU program modules together with associated
-control data, usage procedures, and operating procedures, are tested to
-determine whether they are fit for use. Unit testing finds problems early
-in the development cycle.
+Each test_* directory builds a separate Unity executable. The native.py script
+selects the firmware sources for each suite. Add new modules to that mapping
+and list the native suite under test_ignore in the esp32dev environment.
 
-More information about PlatformIO Unit Testing:
-- https://docs.platformio.org/en/latest/advanced/unit-testing/index.html
+Keep shared ESP-IDF and FreeRTOS declarations in test/fakes. Put suite-specific
+headers and simulated devices in the corresponding test_* directory. Use
+synthetic network responses and credentials in all fixtures.
