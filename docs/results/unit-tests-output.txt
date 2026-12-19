@@ -1,0 +1,93 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 4 tests
+
+Processing test_fan_logic in native environment
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Building...
+Testing...
+test\test_fan_logic\test_main.c:256: test_firebase_speed_names_round_trip       [PASSED]
+test\test_fan_logic\test_main.c:257: test_out_of_range_speeds_have_no_name      [PASSED]
+test\test_fan_logic\test_main.c:258: test_invalid_names_leave_the_speed_unchanged       [PASSED]
+test\test_fan_logic\test_main.c:259: test_command_ids_preserve_exact_integers_at_both_limits    [PASSED]
+test\test_fan_logic\test_main.c:260: test_command_ids_reject_fractions_and_unsafe_integers      [PASSED]
+test\test_fan_logic\test_main.c:261: test_command_ids_reject_nonfinite_numbers  [PASSED]
+test\test_fan_logic\test_main.c:262: test_startup_selects_off_without_reporting [PASSED]
+test\test_fan_logic\test_main.c:263: test_manual_speed_buttons_select_their_outputs     [PASSED]
+test\test_fan_logic\test_main.c:264: test_manual_off_follows_a_simultaneous_remote_command      [PASSED]
+test\test_fan_logic\test_main.c:265: test_batched_buttons_apply_in_speed_order_with_one_lockout [PASSED]
+test\test_fan_logic\test_main.c:266: test_lockout_ignores_buttons_and_preserves_remote_commands [PASSED]
+test\test_fan_logic\test_main.c:267: test_pending_button_interrupt_is_discarded_before_reenabling       [PASSED]
+test\test_fan_logic\test_main.c:268: test_duplicate_remote_speed_is_reported_only_once  [PASSED]
+test\test_fan_logic\test_main.c:269: test_failed_gpio_registrations_stay_disabled_after_debounce        [PASSED]
+test\test_fan_logic\test_main.c:270: test_remote_control_survives_isr_service_failure   [PASSED]
+test\test_fan_logic\test_main.c:271: test_invalid_queued_item_does_not_block_the_next_command   [PASSED]
+test\test_fan_logic\test_main.c:272: test_invalid_commands_are_rejected [PASSED]
+test\test_fan_logic\test_main.c:273: test_queue_overflow_keeps_the_first_five_commands  [PASSED]
+---------------------------------------------------------------------- native:test_fan_logic [PASSED] Took 1.32 seconds ----------------------------------------------------------------------
+
+Processing test_firebase in native environment
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Building...
+Testing...
+test\test_firebase\test_main.c:283: test_task_creation_failures_are_reported    [PASSED]
+test\test_firebase\test_main.c:284: test_offline_listener_waits_without_sending_credentials     [PASSED]
+test\test_firebase\test_main.c:285: test_sign_in_opens_stream_and_queues_current_speed  [PASSED]
+test\test_firebase\test_main.c:286: test_rate_limit_waits_ten_minutes   [PASSED]
+test\test_firebase\test_main.c:287: test_auth_failure_backoff_caps_at_five_minutes      [PASSED]
+test\test_firebase\test_main.c:288: test_auth_http_error_does_not_publish_a_session     [PASSED]
+test\test_firebase\test_main.c:289: test_disconnect_during_login_resets_backoff [PASSED]
+test\test_firebase\test_main.c:290: test_bad_auth_responses_never_open_a_stream [PASSED]
+test\test_firebase\test_main.c:291: test_oversized_token_and_auth_response_are_rejected [PASSED]
+test\test_firebase\test_main.c:292: test_fragmented_put_patch_and_multiline_data_are_processed  [PASSED]
+test\test_firebase\test_main.c:293: test_only_complete_valid_root_commands_are_queued   [PASSED]
+test\test_firebase\test_main.c:294: test_command_retries_after_queue_rejection_then_deduplicates        [PASSED]
+test\test_firebase\test_main.c:295: test_cancel_and_revocation_stop_processing_remaining_bytes  [PASSED]
+test\test_firebase\test_main.c:296: test_error_response_cannot_queue_a_command  [PASSED]
+test\test_firebase\test_main.c:297: test_stream_transport_failure_reauthenticates       [PASSED]
+test\test_firebase\test_main.c:298: test_overlong_line_discards_entire_event_and_recovers       [PASSED]
+test\test_firebase\test_main.c:299: test_oversized_multiline_event_discards_remaining_data      [PASSED]
+test\test_firebase\test_main.c:300: test_stream_rejects_trailing_content_after_json     [PASSED]
+test\test_firebase\test_main.c:301: test_uploads_only_latest_valid_speed_and_clears_session_on_exit     [PASSED]
+test\test_firebase\test_main.c:302: test_speed_change_during_dequeue_replaces_older_upload      [PASSED]
+test\test_firebase\test_main.c:303: test_failed_upload_retries_the_pending_speed        [PASSED]
+test\test_firebase\test_main.c:304: test_new_speed_supersedes_a_failed_upload   [PASSED]
+test\test_firebase\test_main.c:305: test_oversized_upload_response_triggers_retry       [PASSED]
+----------------------------------------------------------------------- native:test_firebase [PASSED] Took 1.41 seconds -----------------------------------------------------------------------
+
+Processing test_network in native environment
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Building...
+Testing...
+test\test_network\test_main.c:158: test_setup_page_registers_the_wifi_form      [PASSED]
+test\test_network\test_main.c:159: test_nvs_recovery_retries_initialization_once        [PASSED]
+test\test_network\test_main.c:160: test_fragmented_form_decodes_escaped_names_and_separators    [PASSED]
+test\test_network\test_main.c:161: test_open_network_and_repeated_fields_use_last_value [PASSED]
+test\test_network\test_main.c:162: test_maximum_ssid_and_password_fit_without_truncation        [PASSED]
+test\test_network\test_main.c:163: test_malformed_or_out_of_range_fields_are_not_queued [PASSED]
+test\test_network\test_main.c:164: test_raw_nul_in_form_is_rejected     [PASSED]
+test\test_network\test_main.c:165: test_invalid_length_and_read_failure_leave_queue_untouched   [PASSED]
+test\test_network\test_main.c:166: test_queue_failure_returns_service_unavailable       [PASSED]
+test\test_network\test_main.c:167: test_no_saved_network_waits_for_configuration        [PASSED]
+test\test_network\test_main.c:168: test_saved_network_retries_every_three_seconds_for_thirty_seconds    [PASSED]
+test\test_network\test_main.c:169: test_new_form_restarts_an_exhausted_reconnect_window [PASSED]
+test\test_network\test_main.c:170: test_failed_station_configuration_does_not_start_connect     [PASSED]
+test\test_network\test_main.c:171: test_got_ip_stops_retries_and_disconnect_starts_a_new_cycle  [PASSED]
+----------------------------------------------------------------------- native:test_network [PASSED] Took 1.36 seconds -----------------------------------------------------------------------
+
+Processing test_startup in native environment
+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Building...
+Testing...
+test\test_startup\test_main.c:70: test_startup_initializes_outputs_before_tasks_and_listener    [PASSED]
+test\test_startup\test_main.c:71: test_network_task_failure_still_starts_local_fan_control      [PASSED]
+----------------------------------------------------------------------- native:test_startup [PASSED] Took 1.20 seconds -----------------------------------------------------------------------
+
+=========================================================================================== SUMMARY ===========================================================================================
+Environment    Test            Status    Duration
+-------------  --------------  --------  ------------
+native         test_fan_logic  PASSED    00:00:01.321
+native         test_firebase   PASSED    00:00:01.410
+native         test_network    PASSED    00:00:01.356
+native         test_startup    PASSED    00:00:01.196
+========================================================================= 57 test cases: 57 succeeded in 00:00:05.284 =========================================================================
+PS C:\Hybrid_Fan_Control_System>

@@ -210,6 +210,10 @@ These figures describe a recorded run. The badges above are static.
 
 ### Static analysis
 
+![PlatformIO Cppcheck results in the actual VS Code terminal](docs/results/static-analysis-vscode.png)
+
+*Direct VS Code terminal capture, 19 December 2026: Cppcheck passed with no defects reported for the configured project-source scope. [Full output](docs/results/static-analysis-output.txt).*
+
 ```sh
 pio check -e esp32dev --fail-on-defect low --fail-on-defect medium --fail-on-defect high
 ```
@@ -234,6 +238,10 @@ a dependency file open. Let any other build or IDE configuration finish and
 retry the command.
 
 ### Unit tests
+
+![Four native Unity suites passing in the actual VS Code terminal](docs/results/unit-tests-vscode.png)
+
+*Direct VS Code terminal capture, 19 December 2026: all 57 tests passed across the four native suites. [Full output](docs/results/unit-tests-output.txt) · [Run details and limits](docs/results/test-verification.md).*
 
 The native Unity suites run on a computer with `gcc` and `g++` on PATH.
 Build the firmware once with `pio run -e esp32dev` to install the managed
